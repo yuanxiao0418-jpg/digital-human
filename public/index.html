@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0a0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>数字人伙伴</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0f;--bg2:#12121a;--bg3:#1a1a26;--bg4:#222233;
+  --text:#e8e8f0;--text2:#9898b0;--text3:#606078;
+  --accent:#7c5cfc;--accent2:#a78bfa;--accent-glow:rgba(124,92,252,.15);
+  --danger:#f87171;--success:#34d399;
+  --radius:14px;--radius-sm:10px;
+  --sidebar-w:340px;
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB',sans-serif;background:var(--bg);color:var(--text)}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,textarea{font:inherit;border:none;background:none;color:inherit;outline:none}
+
+.app{display:flex;height:100%;width:100%}
+
+/* ── Sidebar ── */
+.sidebar{
+  width:var(--sidebar-w);min-width:var(--sidebar-w);height:100%;
+  background:var(--bg2);display:flex;flex-direction:column;
+  border-right:1px solid rgba(255,255,255,.06);
+  transition:transform .3s cubic-bezier(.4,0,.2,1);z-index:100;
+}
+.sidebar-head{padding:20px 20px 16px;display:flex;align-items:center;gap:12px}
+.sidebar-head h1{
+  font-size:20px;font-weight:700;flex:1;
+  background:linear-gradient(135deg,var(--accent),#ec4899);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.btn-new{
+  width:38px;height:38px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),#ec4899);
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;color:#fff;transition:transform .2s,box-shadow .2s;
+  box-shadow:0 2px 12px rgba(124,92,252,.3);
+}
+.btn-new:hover{transform:scale(1.1);box-shadow:0 4px 20px rgba(124,92,252,.5)}
+
+.search-box{
+  margin:0 16px 12px;padding:10px 14px;border-radius:var(--radius-sm);
+  background:var(--bg3);display:flex;align-items:center;gap:8px;
+}
+.search-box input{flex:1;background:none;font-size:14px;color:var(--text)}
+.search-box input::placeholder{color:var(--text3)}
+.search-icon{color:var(--text3);font-size:14px}
+
+.bot-list{flex:1;overflow-y:auto;padding:4px 8px}
+.bot-list::-webkit-scrollbar{width:4px}
+.bot-list::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+
+.bot-item{
+  display:flex;align-items:center;gap:12px;padding:12px;border-radius:var(--radius);
+  cursor:pointer;transition:background .2s;margin-bottom:2px;position:relative;
+  border:1px solid transparent;
+}
+.bot-item:hover{background:var(--bg3)}
+.bot-item.active{background:var(--accent-glow);border-color:rgba(124,92,252,.2)}
+
+.bot-avatar{
+  width:48px;height:48px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;font-weight:700;color:#fff;position:relative;
+}
+.online-dot{
+  position:absolute;bottom:1px;right:1px;width:10px;height:10px;
+  background:var(--success);border-radius:50%;border:2px solid var(--bg2);
+}
+.bot-info{flex:1;min-width:0}
+.bot-name{font-size:15px;font-weight:600;margin-bottom:3px}
+.bot-preview{font-size:13px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bot-time{font-size:11px;color:var(--text3);position:absolute;top:14px;right:14px}
+
+/* ── Chat ── */
+.chat-area{flex:1;display:flex;flex-direction:column;height:100%;background:var(--bg)}
+.chat-head{
+  padding:14px 20px;display:flex;align-items:center;gap:12px;
+  background:var(--bg2);border-bottom:1px solid rgba(255,255,255,.06);min-height:60px;
+}
+.chat-head-avatar{
+  width:36px;height:36px;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#fff;
+}
+.chat-head-info{flex:1}
+.chat-head-name{font-size:15px;font-weight:600}
+.chat-head-status{font-size:12px;color:var(--success)}
+.btn-back{display:none;width:36px;height:36px;border-radius:50%;font-size:24px;align-items:center;justify-content:center}
+.btn-settings{width:36px;height:36px;border-radius:50%;font-size:18px;color:var(--text2);transition:color .2s}
+.btn-settings:hover{color:var(--text)}
+
+.chat-messages{
+  flex:1;overflow-y:auto;padding:16px 20px;
+  display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth;
+}
+.chat-messages::-webkit-scrollbar{width:4px}
+.chat-messages::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+
+.msg-row{display:flex;gap:8px;max-width:85%;animation:msgIn .3s ease}
+.msg-row.user{align-self:flex-end;flex-direction:row-reverse}
+.msg-row.bot{align-self:flex-start}
+.msg-avatar{
+  width:32px;height:32px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;margin-top:2px;
+}
+.msg-bubble{
+  padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.6;
+  word-break:break-word;white-space:pre-wrap;
+}
+.msg-row.user .msg-bubble{background:linear-gradient(135deg,var(--accent),#9333ea);color:#fff;border-bottom-right-radius:4px}
+.msg-row.bot .msg-bubble{background:var(--bg3);color:var(--text);border-bottom-left-radius:4px}
+.msg-bubble.error{background:rgba(248,113,113,.15);color:var(--danger);font-size:13px}
+
+.typing-indicator{display:flex;gap:4px;padding:4px 0}
+.typing-indicator span{width:7px;height:7px;background:var(--text3);border-radius:50%;animation:typing 1.4s infinite}
+.typing-indicator span:nth-child(2){animation-delay:.2s}
+.typing-indicator span:nth-child(3){animation-delay:.4s}
+
+@keyframes msgIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes typing{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+
+.chat-input{
+  padding:12px 16px calc(12px + var(--safe-bottom));
+  background:var(--bg2);border-top:1px solid rgba(255,255,255,.06);
+  display:flex;align-items:flex-end;gap:10px;
+}
+.input-wrap{
+  flex:1;display:flex;align-items:flex-end;
+  background:var(--bg3);border-radius:20px;padding:6px 6px 6px 16px;
+  border:1px solid rgba(255,255,255,.06);transition:border-color .2s;
+}
+.input-wrap:focus-within{border-color:var(--accent)}
+.input-wrap textarea{flex:1;resize:none;max-height:120px;min-height:24px;font-size:15px;line-height:1.5;padding:6px 0}
+.input-wrap textarea::placeholder{color:var(--text3)}
+.btn-send{
+  width:38px;height:38px;border-radius:50%;flex-shrink:0;
+  background:linear-gradient(135deg,var(--accent),#9333ea);
+  display:flex;align-items:center;justify-content:center;transition:transform .2s,opacity .2s;
+}
+.btn-send:disabled{opacity:.4;cursor:default}
+.btn-send:not(:disabled):hover{transform:scale(1.05)}
+.btn-send svg{width:18px;height:18px;fill:#fff}
+
+.empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:var(--text3)}
+.empty-state .logo{font-size:64px;margin-bottom:8px}
+.empty-state p{font-size:15px}
+
+/* ── Modal ── */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;z-index:200;
+  opacity:0;pointer-events:none;transition:opacity .25s;padding:20px;
+}
+.modal-overlay.show{opacity:1;pointer-events:all}
+.modal{
+  background:var(--bg2);border-radius:20px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;
+  transform:translateY(20px);transition:transform .3s;
+  border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 60px rgba(0,0,0,.5);
+}
+.modal-overlay.show .modal{transform:translateY(0)}
+.modal-head{padding:20px 24px 16px;display:flex;align-items:center;border-bottom:1px solid rgba(255,255,255,.06)}
+.modal-head h2{font-size:18px;font-weight:700;flex:1}
+.btn-close{width:32px;height:32px;border-radius:50%;font-size:20px;color:var(--text3);transition:color .2s}
+.btn-close:hover{color:var(--text)}
+.modal-body{padding:20px 24px}
+.field{margin-bottom:18px}
+.field label{display:block;font-size:13px;color:var(--text2);margin-bottom:6px;font-weight:500}
+.field input,.field textarea{
+  width:100%;padding:10px 14px;border-radius:var(--radius-sm);
+  background:var(--bg3);border:1px solid rgba(255,255,255,.08);font-size:14px;transition:border-color .2s;
+}
+.field input:focus,.field textarea:focus{border-color:var(--accent)}
+.field textarea{resize:vertical;min-height:60px}
+.field .hint{font-size:12px;color:var(--text3);margin-top:4px}
+
+.avatar-picker{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.avatar-option{
+  width:48px;height:48px;border-radius:50%;cursor:pointer;
+  border:3px solid transparent;transition:border-color .2s,transform .2s;
+  display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:#fff;
+}
+.avatar-option:hover{transform:scale(1.1)}
+.avatar-option.selected{border-color:var(--accent)}
+
+.modal-foot{padding:16px 24px 20px;display:flex;gap:10px;justify-content:flex-end}
+.btn{padding:10px 20px;border-radius:var(--radius-sm);font-size:14px;font-weight:600;transition:all .2s}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#9333ea);color:#fff}
+.btn-primary:hover{box-shadow:0 4px 16px rgba(124,92,252,.4)}
+.btn-ghost{color:var(--text2)}
+.btn-ghost:hover{color:var(--text);background:var(--bg3)}
+.btn-danger{color:var(--danger)}
+.btn-danger:hover{background:rgba(248,113,113,.1)}
+
+.settings-panel{
+  position:absolute;top:0;right:0;width:320px;height:100%;
+  background:var(--bg2);border-left:1px solid rgba(255,255,255,.06);
+  z-index:50;transform:translateX(100%);transition:transform .3s;
+  display:flex;flex-direction:column;
+}
+.settings-panel.open{transform:translateX(0)}
+.settings-head{padding:16px 20px;display:flex;align-items:center;border-bottom:1px solid rgba(255,255,255,.06)}
+.settings-head h3{font-size:16px;font-weight:600;flex:1}
+.settings-body{flex:1;overflow-y:auto;padding:16px 20px}
+
+@media(max-width:768px){
+  :root{--sidebar-w:100%}
+  .sidebar{position:fixed;inset:0;z-index:100}
+  .sidebar.hidden{transform:translateX(-100%)}
+  .chat-area{position:fixed;inset:0;z-index:50;transform:translateX(100%);transition:transform .3s}
+  .chat-area.show{transform:translateX(0)}
+  .btn-back{display:flex}
+  .settings-panel{width:100%}
+}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-head">
+      <h1>✨ 数字人伙伴</h1>
+      <button class="btn-new" onclick="openCreateModal()" title="创建新机器人">+</button>
+    </div>
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input type="text" placeholder="搜索机器人..." id="searchInput" oninput="renderBotList()">
+    </div>
+    <div class="bot-list" id="botList"></div>
+  </aside>
+
+  <main class="chat-area" id="chatArea">
+    <div class="chat-head" id="chatHead" style="display:none">
+      <button class="btn-back" onclick="goBack()">‹</button>
+      <div class="chat-head-avatar" id="chatHeadAvatar"></div>
+      <div class="chat-head-info">
+        <div class="chat-head-name" id="chatHeadName"></div>
+        <div class="chat-head-status">在线</div>
+      </div>
+      <button class="btn-settings" onclick="toggleSettings()">⚙</button>
+    </div>
+    <div class="empty-state" id="emptyState">
+      <div class="logo">🤖</div>
+      <p>选择一个机器人开始聊天</p>
+      <p style="font-size:13px">或点击 + 创建你自己的专属伙伴</p>
+    </div>
+    <div class="chat-messages" id="chatMessages" style="display:none"></div>
+    <div class="chat-input" id="chatInput" style="display:none">
+      <div class="input-wrap">
+        <textarea id="msgInput" rows="1" placeholder="输入消息..." oninput="autoResize(this)" onkeydown="handleKey(event)"></textarea>
+      </div>
+      <button class="btn-send" id="btnSend" onclick="sendMessage()" disabled>
+        <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+      </button>
+    </div>
+    <div class="settings-panel" id="settingsPanel">
+      <div class="settings-head">
+        <h3>机器人设置</h3>
+        <button class="btn-close" onclick="toggleSettings()">×</button>
+      </div>
+      <div class="settings-body" id="settingsBody"></div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="botModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modalTitle">创建新机器人</h2>
+      <button class="btn-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>名字</label>
+        <input type="text" id="botNameInput" placeholder="给你的机器人起个名字" maxlength="20">
+      </div>
+      <div class="field">
+        <label>性格设定</label>
+        <textarea id="botPersonalityInput" placeholder="例如：温柔体贴、毒舌傲娇、中二热血..."></textarea>
+        <div class="hint">描述TA的性格特征，越具体越好</div>
+      </div>
+      <div class="field">
+        <label>特殊癖好</label>
+        <textarea id="botHabitsInput" placeholder="例如：喜欢用颜文字、经常提到猫、说话带古风..."></textarea>
+        <div class="hint">让TA更有趣的独特习惯</div>
+      </div>
+      <div class="field">
+        <label>选择头像配色</label>
+        <div class="avatar-picker" id="avatarPicker"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" id="modalSaveBtn" onclick="saveBot()">创建</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  Data Layer — localStorage
+// ═══════════════════════════════════════════
+
+const DEFAULT_BOTS = [
+  {id:'luna',name:'露娜',personality:'温柔体贴，说话轻声细语，喜欢用"～"和"呢"结尾，偶尔撒娇',habits:'喜欢聊星星和月亮，会突然说"今晚月色真美"',avatarHue:280,avatarSat:70},
+  {id:'kuro',name:'库洛',personality:'毒舌傲娇，嘴上不饶人但其实很关心人',habits:'喜欢吐槽，但关键时刻总会帮忙，说完刻薄话会小声补一句关心',avatarHue:200,avatarSat:80},
+  {id:'sora',name:'空',personality:'中二病晚期，说话很有气势，觉得自己有特殊使命',habits:'经常说出很中二的台词，把普通事情说得很史诗',avatarHue:340,avatarSat:75},
+  {id:'mocha',name:'摩卡',personality:'慵懒随性，说话慢悠悠，经常犯困',habits:'喜欢美食话题，说着说着就聊到吃的，偶尔会说"好困啊～"',avatarHue:30,avatarSat:60},
+  {id:'neon',name:'霓虹',personality:'极客范，喜欢用技术梗，思维跳跃',habits:'经常用程序员梗，把生活比作代码，喜欢说"这个bug我修不了"',avatarHue:160,avatarSat:85}
+];
+
+function loadBots() {
+  const raw = localStorage.getItem('dh_bots');
+  if (!raw) { localStorage.setItem('dh_bots', JSON.stringify(DEFAULT_BOTS)); return [...DEFAULT_BOTS]; }
+  try { return JSON.parse(raw); } catch { return [...DEFAULT_BOTS]; }
+}
+function saveBots(bots) { localStorage.setItem('dh_bots', JSON.stringify(bots)); }
+
+function loadChat(botId) {
+  const raw = localStorage.getItem('dh_chat_' + botId);
+  try { return raw ? JSON.parse(raw) : []; } catch { return []; }
+}
+function saveChat(botId, msgs) {
+  // keep last 80 messages
+  localStorage.setItem('dh_chat_' + botId, JSON.stringify(msgs.slice(-80)));
+}
+
+function makeSystemPrompt(bot) {
+  return `你是${bot.name}，一个AI伙伴。你的性格是：${bot.personality}。${bot.habits ? '你的特殊癖好：' + bot.habits + '。' : ''}保持角色设定，自然地对话。不要打破角色。`;
+}
+
+// ═══════════════════════════════════════════
+//  State
+// ═══════════════════════════════════════════
+
+let bots = loadBots();
+let currentBotId = null;
+let isStreaming = false;
+let editingBotId = null;
+let selectedHue = 280;
+
+const HUE_OPTIONS = [0,20,40,60,100,140,160,180,200,220,240,260,280,300,320,340];
+
+// ═══════════════════════════════════════════
+//  Avatar
+// ═══════════════════════════════════════════
+
+function avatarGrad(bot) {
+  const h = bot.avatarHue || 200, s = bot.avatarSat || 70;
+  return `background:linear-gradient(135deg,hsl(${h},${s}%,55%),hsl(${(h+40)%360},${s}%,40%))`;
+}
+function avatarHTML(bot, size=48) {
+  return `<div style="width:${size}px;height:${size}px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:${size*0.42}px;${avatarGrad(bot)}">${bot.name[0]}</div>`;
+}
+
+// ═══════════════════════════════════════════
+//  Bot List
+// ═══════════════════════════════════════════
+
+function renderBotList() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const filtered = bots.filter(b => !q || b.name.toLowerCase().includes(q) || b.personality.toLowerCase().includes(q));
+  const list = document.getElementById('botList');
+
+  list.innerHTML = filtered.map(b => {
+    const msgs = loadChat(b.id);
+    const lastMsg = msgs.length ? msgs[msgs.length-1].content.slice(0,25) : b.personality.slice(0,25);
+    return `<div class="bot-item ${b.id===currentBotId?'active':''}" onclick="selectBot('${b.id}')">
+      <div class="bot-avatar" style="${avatarGrad(b)}">${b.name[0]}<div class="online-dot"></div></div>
+      <div class="bot-info">
+        <div class="bot-name">${esc(b.name)}</div>
+        <div class="bot-preview">${esc(lastMsg)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+//  Select / Switch Bot
+// ═══════════════════════════════════════════
+
+function selectBot(botId) {
+  currentBotId = botId;
+  localStorage.setItem('dh_last_bot', botId);
+  const bot = bots.find(b => b.id === botId);
+  if (!bot) return;
+
+  document.getElementById('sidebar').classList.add('hidden');
+  document.getElementById('chatArea').classList.add('show');
+  document.getElementById('chatHead').style.display = 'flex';
+  document.getElementById('chatHeadAvatar').innerHTML = avatarHTML(bot, 36);
+  document.getElementById('chatHeadName').textContent = bot.name;
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('chatMessages').style.display = 'flex';
+  document.getElementById('chatInput').style.display = 'flex';
+
+  renderBotList();
+  renderChat();
+}
+
+function goBack() {
+  document.getElementById('sidebar').classList.remove('hidden');
+  document.getElementById('chatArea').classList.remove('show');
+  currentBotId = null;
+  renderBotList();
+}
+
+// ═══════════════════════════════════════════
+//  Chat Rendering
+// ═══════════════════════════════════════════
+
+function renderChat() {
+  const bot = bots.find(b => b.id === currentBotId);
+  if (!bot) return;
+  const msgs = loadChat(currentBotId);
+  const container = document.getElementById('chatMessages');
+
+  container.innerHTML = msgs.map(m => {
+    const isUser = m.role === 'user';
+    return `<div class="msg-row ${isUser?'user':'bot'}">
+      ${!isUser ? `<div class="msg-avatar" style="${avatarGrad(bot)}">${bot.name[0]}</div>` : ''}
+      <div class="msg-bubble">${formatMsg(m.content)}</div>
+    </div>`;
+  }).join('');
+
+  scrollToBottom();
+}
+
+function scrollToBottom() {
+  const c = document.getElementById('chatMessages');
+  requestAnimationFrame(() => c.scrollTop = c.scrollHeight);
+}
+
+function formatMsg(text) { return esc(text).replace(/\n/g, '<br>'); }
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// ═══════════════════════════════════════════
+//  Send Message (streaming via Vercel Function)
+// ═══════════════════════════════════════════
+
+async function sendMessage() {
+  const input = document.getElementById('msgInput');
+  const text = input.value.trim();
+  if (!text || isStreaming) return;
+
+  input.value = '';
+  autoResize(input);
+  document.getElementById('btnSend').disabled = true;
+
+  const bot = bots.find(b => b.id === currentBotId);
+  const msgs = loadChat(currentBotId);
+
+  // add user message
+  msgs.push({ role: 'user', content: text });
+  saveChat(currentBotId, msgs);
+
+  // render user bubble
+  const container = document.getElementById('chatMessages');
+  container.innerHTML += `<div class="msg-row user"><div class="msg-bubble">${formatMsg(text)}</div></div>`;
+
+  // typing indicator
+  const tid = 't_' + Date.now();
+  container.innerHTML += `<div class="msg-row bot" id="${tid}">
+    <div class="msg-avatar" style="${avatarGrad(bot)}">${bot.name[0]}</div>
+    <div class="msg-bubble"><div class="typing-indicator"><span></span><span></span><span></span></div></div>
+  </div>`;
+  scrollToBottom();
+
+  isStreaming = true;
+
+  // build messages for API
+  const systemMsg = { role: 'system', content: makeSystemPrompt(bot) };
+  const history = msgs.slice(-40).map(m => ({ role: m.role, content: m.content }));
+  const apiMessages = [systemMsg, ...history];
+
+  let reply = '';
+
+  try {
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: apiMessages })
+    });
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    // replace typing with real bubble
+    const typingEl = document.getElementById(tid);
+    if (typingEl) {
+      typingEl.innerHTML = `<div class="msg-avatar" style="${avatarGrad(bot)}">${bot.name[0]}</div>
+        <div class="msg-bubble" id="streamBubble"></div>`;
+    }
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data: ')) continue;
+        const data = trimmed.slice(6);
+        if (data === '[DONE]') break;
+        try {
+          const parsed = JSON.parse(data);
+          if (parsed.text) {
+            reply += parsed.text;
+            const bubble = document.getElementById('streamBubble');
+            if (bubble) bubble.innerHTML = formatMsg(reply);
+            scrollToBottom();
+          }
+          if (parsed.error) {
+            const bubble = document.getElementById('streamBubble');
+            if (bubble) { bubble.className = 'msg-bubble error'; bubble.textContent = '出错了: ' + parsed.error; }
+          }
+        } catch {}
+      }
+    }
+  } catch (err) {
+    console.error(err);
+  }
+
+  // save assistant reply
+  if (reply) {
+    msgs.push({ role: 'assistant', content: reply });
+    saveChat(currentBotId, msgs);
+  }
+
+  isStreaming = false;
+  document.getElementById('btnSend').disabled = false;
+  input.focus();
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  setTimeout(() => { document.getElementById('btnSend').disabled = !document.getElementById('msgInput').value.trim(); }, 0);
+}
+function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }
+
+// ═══════════════════════════════════════════
+//  Modal — Create / Edit Bot
+// ═══════════════════════════════════════════
+
+function buildAvatarPicker() {
+  document.getElementById('avatarPicker').innerHTML = HUE_OPTIONS.map(h =>
+    `<div class="avatar-option ${h===selectedHue?'selected':''}" data-hue="${h}" onclick="pickAvatar(${h})"
+      style="background:linear-gradient(135deg,hsl(${h},70%,55%),hsl(${(h+40)%360},70%,40%))">
+      <span style="position:relative;z-index:1">😊</span>
+    </div>`
+  ).join('');
+}
+function pickAvatar(hue) {
+  selectedHue = hue;
+  document.querySelectorAll('.avatar-option').forEach(el => el.classList.toggle('selected', parseInt(el.dataset.hue)===hue));
+}
+
+function openCreateModal() {
+  editingBotId = null;
+  document.getElementById('modalTitle').textContent = '创建新机器人';
+  document.getElementById('modalSaveBtn').textContent = '创建';
+  document.getElementById('botNameInput').value = '';
+  document.getElementById('botPersonalityInput').value = '';
+  document.getElementById('botHabitsInput').value = '';
+  selectedHue = HUE_OPTIONS[Math.floor(Math.random()*HUE_OPTIONS.length)];
+  buildAvatarPicker();
+  document.getElementById('botModal').classList.add('show');
+  setTimeout(() => document.getElementById('botNameInput').focus(), 200);
+}
+
+function openEditModal(botId) {
+  const bot = bots.find(b => b.id === botId);
+  if (!bot) return;
+  editingBotId = botId;
+  document.getElementById('modalTitle').textContent = '编辑机器人';
+  document.getElementById('modalSaveBtn').textContent = '保存';
+  document.getElementById('botNameInput').value = bot.name;
+  document.getElementById('botPersonalityInput').value = bot.personality;
+  document.getElementById('botHabitsInput').value = bot.habits || '';
+  selectedHue = bot.avatarHue;
+  buildAvatarPicker();
+  document.getElementById('botModal').classList.add('show');
+}
+
+function closeModal() { document.getElementById('botModal').classList.remove('show'); }
+
+function genId() { return Math.random().toString(36).slice(2,8); }
+
+function saveBot() {
+  const name = document.getElementById('botNameInput').value.trim();
+  const personality = document.getElementById('botPersonalityInput').value.trim();
+  const habits = document.getElementById('botHabitsInput').value.trim();
+  if (!name) return alert('请输入名字');
+  if (!personality) return alert('请输入性格设定');
+
+  if (editingBotId) {
+    const idx = bots.findIndex(b => b.id === editingBotId);
+    if (idx >= 0) {
+      bots[idx] = { ...bots[idx], name, personality, habits, avatarHue: selectedHue };
+    }
+  } else {
+    const newBot = { id: genId(), name, personality, habits, avatarHue: selectedHue, avatarSat: 70 };
+    bots.push(newBot);
+    currentBotId = newBot.id;
+  }
+
+  saveBots(bots);
+  renderBotList();
+  closeModal();
+  if (currentBotId) selectBot(currentBotId);
+}
+
+// ═══════════════════════════════════════════
+//  Settings Panel
+// ═══════════════════════════════════════════
+
+function toggleSettings() {
+  const panel = document.getElementById('settingsPanel');
+  panel.classList.toggle('open');
+  if (panel.classList.contains('open')) renderSettings();
+}
+
+function renderSettings() {
+  const bot = bots.find(b => b.id === currentBotId);
+  if (!bot) return;
+  const msgCount = loadChat(currentBotId).length;
+  document.getElementById('settingsBody').innerHTML = `
+    <div style="text-align:center;margin-bottom:20px">
+      ${avatarHTML(bot, 80)}
+      <h3 style="margin-top:12px;font-size:18px">${esc(bot.name)}</h3>
+      <div style="font-size:13px;color:var(--text3);margin-top:4px">${msgCount} 条对话</div>
+    </div>
+    <div class="field"><label>性格</label>
+      <div style="padding:10px;background:var(--bg3);border-radius:var(--radius-sm);font-size:14px;color:var(--text2)">${esc(bot.personality)}</div>
+    </div>
+    ${bot.habits ? `<div class="field"><label>癖好</label>
+      <div style="padding:10px;background:var(--bg3);border-radius:var(--radius-sm);font-size:14px;color:var(--text2)">${esc(bot.habits)}</div>
+    </div>` : ''}
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:20px">
+      <button class="btn btn-ghost" style="text-align:left" onclick="openEditModal('${bot.id}');toggleSettings()">✏️ 编辑机器人</button>
+      <button class="btn btn-ghost" style="text-align:left" onclick="clearChat()">🗑️ 清空聊天记录</button>
+      <button class="btn btn-danger" style="text-align:left" onclick="deleteBot()">⚠️ 删除机器人</button>
+    </div>
+  `;
+}
+
+function clearChat() {
+  if (!confirm('确定要清空聊天记录吗？')) return;
+  localStorage.removeItem('dh_chat_' + currentBotId);
+  renderChat();
+  toggleSettings();
+}
+
+function deleteBot() {
+  if (!confirm('确定要删除这个机器人吗？')) return;
+  localStorage.removeItem('dh_chat_' + currentBotId);
+  bots = bots.filter(b => b.id !== currentBotId);
+  saveBots(bots);
+  currentBotId = null;
+  localStorage.removeItem('dh_last_bot');
+  document.getElementById('chatHead').style.display = 'none';
+  document.getElementById('chatMessages').style.display = 'none';
+  document.getElementById('chatInput').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'flex';
+  document.getElementById('settingsPanel').classList.remove('open');
+  renderBotList();
+}
+
+// ═══════════════════════════════════════════
+//  Init
+// ═══════════════════════════════════════════
+
+renderBotList();
+const last = localStorage.getItem('dh_last_bot');
+if (last && bots.find(b => b.id === last)) selectBot(last);
+</script>
+</body>
+</html>
