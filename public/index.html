@@ -19,15 +19,15 @@
   --sidebar-w:340px;
   --safe-bottom:env(safe-area-inset-bottom,0px);
 }
-html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB',sans-serif;background:var(--bg);color:var(--text)}
+html,body{height:100%;height:100dvh;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB',sans-serif;background:var(--bg);color:var(--text)}
 button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
 input,textarea{font:inherit;border:none;background:none;color:inherit;outline:none}
 
-.app{display:flex;height:100%;width:100%}
+.app{display:flex;height:100%;height:100dvh;width:100%}
 
 /* ── Sidebar ── */
 .sidebar{
-  width:var(--sidebar-w);min-width:var(--sidebar-w);height:100%;
+  width:var(--sidebar-w);min-width:var(--sidebar-w);height:100%;height:100dvh;
   background:var(--bg2);display:flex;flex-direction:column;
   border-right:1px solid rgba(255,255,255,.06);
   transition:transform .3s cubic-bezier(.4,0,.2,1);z-index:100;
@@ -82,7 +82,7 @@ input,textarea{font:inherit;border:none;background:none;color:inherit;outline:no
 .bot-time{font-size:11px;color:var(--text3);position:absolute;top:14px;right:14px}
 
 /* ── Chat ── */
-.chat-area{flex:1;display:flex;flex-direction:column;height:100%;background:var(--bg)}
+.chat-area{flex:1;display:flex;flex-direction:column;height:100%;height:100dvh;background:var(--bg)}
 .chat-head{
   padding:14px 20px;display:flex;align-items:center;gap:12px;
   background:var(--bg2);border-bottom:1px solid rgba(255,255,255,.06);min-height:60px;
@@ -223,6 +223,24 @@ input,textarea{font:inherit;border:none;background:none;color:inherit;outline:no
 ::-webkit-scrollbar{width:4px}
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+
+/* ── Long-press copy ── */
+.copy-toast{
+  position:fixed;bottom:80px;left:50%;transform:translateX(-50%);
+  background:var(--accent);color:#fff;padding:8px 20px;border-radius:20px;
+  font-size:13px;z-index:999;opacity:0;transition:opacity .2s;pointer-events:none;
+}
+.copy-toast.show{opacity:1}
+.msg-bubble{position:relative;-webkit-user-select:text;user-select:text}
+.msg-action-bar{
+  display:none;position:absolute;top:-32px;right:0;
+  background:var(--bg4);border-radius:8px;padding:4px 8px;
+  box-shadow:0 2px 8px rgba(0,0,0,.3);z-index:10;
+}
+.msg-action-bar button{font-size:12px;padding:4px 8px;color:var(--text);white-space:nowrap}
+.msg-action-bar button:active{color:var(--accent)}
+.msg-row.bot .msg-action-bar{right:auto;left:0}
+.msg-bubble.show-actions .msg-action-bar{display:flex}
 </style>
 </head>
 <body>
@@ -305,6 +323,9 @@ input,textarea{font:inherit;border:none;background:none;color:inherit;outline:no
     </div>
   </div>
 </div>
+
+<div class="copy-toast" id="copyToast">已复制到剪贴板</div>
+<input type="file" id="importFile" accept=".json" style="display:none" onchange="handleImport(event)">
 
 <script>
 // ═══════════════════════════════════════════
@@ -429,7 +450,7 @@ function renderChat() {
     const isUser = m.role === 'user';
     return `<div class="msg-row ${isUser?'user':'bot'}">
       ${!isUser ? `<div class="msg-avatar" style="${avatarGrad(bot)}">${bot.name[0]}</div>` : ''}
-      <div class="msg-bubble">${formatMsg(m.content)}</div>
+      <div class="msg-bubble"><span class="msg-text">${formatMsg(m.content)}</span><div class="msg-action-bar"><button onclick="copyMsgText(this)">📋 复制</button></div></div>
     </div>`;
   }).join('');
 
@@ -466,7 +487,7 @@ async function sendMessage() {
 
   // render user bubble
   const container = document.getElementById('chatMessages');
-  container.innerHTML += `<div class="msg-row user"><div class="msg-bubble">${formatMsg(text)}</div></div>`;
+  container.innerHTML += `<div class="msg-row user"><div class="msg-bubble"><span class="msg-text">${formatMsg(text)}</span><div class="msg-action-bar"><button onclick="copyMsgText(this)">📋 复制</button></div></div></div>`;
 
   // typing indicator
   const tid = 't_' + Date.now();
@@ -500,7 +521,7 @@ async function sendMessage() {
     const typingEl = document.getElementById(tid);
     if (typingEl) {
       typingEl.innerHTML = `<div class="msg-avatar" style="${avatarGrad(bot)}">${bot.name[0]}</div>
-        <div class="msg-bubble" id="streamBubble"></div>`;
+        <div class="msg-bubble"><span class="msg-text" id="streamBubble"></span><div class="msg-action-bar"><button onclick="copyMsgText(this)">📋 复制</button></div></div>`;
     }
 
     while (true) {
@@ -525,7 +546,7 @@ async function sendMessage() {
           }
           if (parsed.error) {
             const bubble = document.getElementById('streamBubble');
-            if (bubble) { bubble.className = 'msg-bubble error'; bubble.textContent = '出错了: ' + parsed.error; }
+            if (bubble) { bubble.closest('.msg-bubble').className = 'msg-bubble error'; bubble.textContent = '出错了: ' + parsed.error; }
           }
         } catch {}
       }
@@ -652,6 +673,8 @@ function renderSettings() {
     <div style="display:flex;flex-direction:column;gap:8px;margin-top:20px">
       <button class="btn btn-ghost" style="text-align:left" onclick="openEditModal('${bot.id}');toggleSettings()">✏️ 编辑机器人</button>
       <button class="btn btn-ghost" style="text-align:left" onclick="clearChat()">🗑️ 清空聊天记录</button>
+      <button class="btn btn-ghost" style="text-align:left" onclick="exportData()">📤 导出全部数据</button>
+      <button class="btn btn-ghost" style="text-align:left" onclick="importData()">📥 导入备份数据</button>
       <button class="btn btn-danger" style="text-align:left" onclick="deleteBot()">⚠️ 删除机器人</button>
     </div>
   `;
@@ -686,6 +709,165 @@ function deleteBot() {
 renderBotList();
 const last = localStorage.getItem('dh_last_bot');
 if (last && bots.find(b => b.id === last)) selectBot(last);
+
+// ═══════════════════════════════════════════
+//  Service Worker Registration
+// ═══════════════════════════════════════════
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+// ═══════════════════════════════════════════
+//  Mobile Keyboard Handling
+// ═══════════════════════════════════════════
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    if (currentBotId) {
+      setTimeout(scrollToBottom, 100);
+    }
+  });
+}
+
+// ═══════════════════════════════════════════
+//  Long-press Copy
+// ═══════════════════════════════════════════
+
+let longPressTimer = null;
+let activeActionBar = null;
+
+function hideActionBar() {
+  if (activeActionBar) {
+    activeActionBar.style.display = 'none';
+    activeActionBar.parentElement.classList.remove('show-actions');
+    activeActionBar = null;
+  }
+}
+
+document.addEventListener('touchstart', function(e) {
+  const bubble = e.target.closest('.msg-bubble');
+  if (!bubble || bubble.classList.contains('error')) return;
+
+  longPressTimer = setTimeout(() => {
+    hideActionBar();
+    const bar = bubble.querySelector('.msg-action-bar');
+    if (bar) {
+      bar.style.display = 'flex';
+      bubble.classList.add('show-actions');
+      activeActionBar = bar;
+    }
+  }, 500);
+}, { passive: true });
+
+document.addEventListener('touchend', function() {
+  clearTimeout(longPressTimer);
+}, { passive: true });
+
+document.addEventListener('touchmove', function() {
+  clearTimeout(longPressTimer);
+}, { passive: true });
+
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.msg-action-bar')) {
+    hideActionBar();
+  }
+});
+
+function copyMsgText(btn) {
+  const bubble = btn.closest('.msg-bubble');
+  const text = bubble.querySelector('.msg-text')?.textContent || bubble.textContent;
+  navigator.clipboard.writeText(text.trim()).then(() => {
+    const toast = document.getElementById('copyToast');
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 1500);
+  });
+  hideActionBar();
+}
+
+// ═══════════════════════════════════════════
+//  Export / Import
+// ═══════════════════════════════════════════
+
+function exportData() {
+  const data = {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    bots: bots,
+    chats: {}
+  };
+  bots.forEach(b => {
+    const msgs = loadChat(b.id);
+    if (msgs.length > 0) data.chats[b.id] = msgs;
+  });
+
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '数字人伙伴_备份_' + new Date().toLocaleDateString('zh-CN').replace(/\//g, '-') + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importData() {
+  document.getElementById('importFile').click();
+}
+
+function handleImport(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!data.bots || !Array.isArray(data.bots)) {
+        alert('备份文件格式错误');
+        return;
+      }
+
+      const botCount = data.bots.length;
+      const chatCount = Object.keys(data.chats || {}).length;
+
+      if (!confirm(`将导入 ${botCount} 个机器人和 ${chatCount} 个聊天记录，是否继续？\n（已有数据会被合并）`)) return;
+
+      // merge bots (avoid duplicates by id)
+      data.bots.forEach(imported => {
+        const idx = bots.findIndex(b => b.id === imported.id);
+        if (idx >= 0) {
+          bots[idx] = imported;
+        } else {
+          bots.push(imported);
+        }
+      });
+      saveBots(bots);
+
+      // merge chats
+      if (data.chats) {
+        Object.entries(data.chats).forEach(([botId, msgs]) => {
+          const existing = loadChat(botId);
+          const merged = [...existing, ...msgs];
+          // deduplicate by content + role + approximate time
+          const seen = new Set();
+          const unique = merged.filter(m => {
+            const key = m.role + '|' + m.content.slice(0, 50);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+          saveChat(botId, unique.slice(-80));
+        });
+      }
+
+      renderBotList();
+      alert('导入成功！');
+    } catch (err) {
+      alert('导入失败：文件格式错误');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
 </script>
 </body>
 </html>
