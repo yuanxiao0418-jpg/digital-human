@@ -5,7 +5,7 @@
   ],
   "headers": [
     {
-      "source": "/api/chat",
+      "source": "/api/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache" }
       ]

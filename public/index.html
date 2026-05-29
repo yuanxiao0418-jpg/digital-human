@@ -332,6 +332,10 @@ input,textarea{font:inherit;border:none;background:none;color:inherit;outline:no
 //  Data Layer — localStorage
 // ═══════════════════════════════════════════
 
+// 是否启用了云端（Redis）—— 通过注册接口探测
+let cloudEnabled = false;
+let currentUserId = localStorage.getItem('dh_user_id') || '';
+
 const DEFAULT_BOTS = [
   {id:'luna',name:'露娜',personality:'温柔体贴，说话轻声细语，喜欢用"～"和"呢"结尾，偶尔撒娇',habits:'喜欢聊星星和月亮，会突然说"今晚月色真美"',avatarHue:280,avatarSat:70},
   {id:'kuro',name:'库洛',personality:'毒舌傲娇，嘴上不饶人但其实很关心人',habits:'喜欢吐槽，但关键时刻总会帮忙，说完刻薄话会小声补一句关心',avatarHue:200,avatarSat:80},
@@ -348,12 +352,129 @@ function loadBots() {
 function saveBots(bots) { localStorage.setItem('dh_bots', JSON.stringify(bots)); }
 
 function loadChat(botId) {
-  const raw = localStorage.getItem('dh_chat_' + botId);
-  try { return raw ? JSON.parse(raw) : []; } catch { return []; }
+  // 优先返回本地缓存（同步）
+  return loadChatLocal(botId);
+}
+
+// 异步加载云端数据并更新 UI
+async function loadChatAsync(botId) {
+  if (!cloudEnabled) return;
+  const cloudMsgs = await loadChatFromCloud(botId);
+  if (cloudMsgs && cloudMsgs.length > 0) {
+    // 合并云端和本地，去重
+    const local = loadChatLocal(botId);
+    const seen = new Set(local.map(m => m.role + '|' + m.content.slice(0, 50)));
+    const merged = [...local];
+    for (const m of cloudMsgs) {
+      const key = m.role + '|' + m.content.slice(0, 50);
+      if (!seen.has(key)) {
+        merged.push(m);
+        seen.add(key);
+      }
+    }
+    // 排序并截断
+    merged.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+    const final_ = merged.slice(-80);
+    localStorage.setItem('dh_chat_' + botId, JSON.stringify(final_));
+    // 如果当前正在看这个 bot，刷新聊天
+    if (currentBotId === botId) renderChat();
+  }
 }
 function saveChat(botId, msgs) {
-  // keep last 80 messages
+  // keep last 80 messages locally
   localStorage.setItem('dh_chat_' + botId, JSON.stringify(msgs.slice(-80)));
+  // sync to cloud if available
+  syncToCloud(botId, msgs);
+}
+
+// ═══════════════════════════════════════════
+//  Cloud Sync (Redis via API)
+// ═══════════════════════════════════════════
+
+function genUserId() {
+  return 'u_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+}
+
+async function initUser() {
+  // 如果没有 userId，生成一个
+  if (!currentUserId) {
+    currentUserId = genUserId();
+    localStorage.setItem('dh_user_id', currentUserId);
+  }
+
+  try {
+    const resp = await fetch('/api/user', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: currentUserId })
+    });
+    if (resp.ok) {
+      cloudEnabled = true;
+      console.log('[Cloud] 用户已注册:', currentUserId);
+      // 显示用户 ID
+      showUserId();
+    }
+  } catch {
+    cloudEnabled = false;
+    console.log('[Cloud] 不可用，使用本地存储');
+  }
+}
+
+function showUserId() {
+  const existing = document.getElementById('userIdBadge');
+  if (existing) existing.remove();
+  const badge = document.createElement('div');
+  badge.id = 'userIdBadge';
+  badge.style.cssText = 'position:fixed;bottom:8px;left:8px;font-size:10px;color:var(--text3);z-index:999;opacity:.6';
+  badge.textContent = 'ID: ' + currentUserId;
+  document.body.appendChild(badge);
+}
+
+async function syncToCloud(botId, msgs) {
+  if (!cloudEnabled) return;
+  // 只同步最近的消息（避免重复发送全部历史）
+  const recent = msgs.slice(-5);
+  try {
+    await fetch('/api/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-User-Id': currentUserId },
+      body: JSON.stringify({ botId, messages: recent })
+    });
+  } catch {}
+}
+
+async function loadChatFromCloud(botId) {
+  if (!cloudEnabled) return null;
+  try {
+    const resp = await fetch(`/api/messages?botId=${encodeURIComponent(botId)}&limit=80`, {
+      headers: { 'X-User-Id': currentUserId }
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    if (data.messages && data.messages.length > 0) return data.messages;
+  } catch {}
+  return null;
+}
+
+async function migrateLocalToCloud() {
+  if (!cloudEnabled) return;
+  const migrated = localStorage.getItem('dh_cloud_migrated');
+  if (migrated) return;
+
+  // 把 localStorage 中所有聊天记录同步到云端
+  for (const bot of bots) {
+    const msgs = loadChatLocal(bot.id);
+    if (msgs.length > 0) {
+      await syncToCloud(bot.id, msgs);
+    }
+  }
+  localStorage.setItem('dh_cloud_migrated', '1');
+  console.log('[Cloud] 本地数据已迁移到云端');
+}
+
+function loadChatLocal(botId) {
+  const raw = localStorage.getItem('dh_chat_' + botId);
+  try { return raw ? JSON.parse(raw) : []; } catch { return []; }
 }
 
 function makeSystemPrompt(bot) {
@@ -427,6 +548,8 @@ function selectBot(botId) {
 
   renderBotList();
   renderChat();
+  // 异步加载云端数据
+  loadChatAsync(botId);
 }
 
 function goBack() {
@@ -709,6 +832,9 @@ function deleteBot() {
 renderBotList();
 const last = localStorage.getItem('dh_last_bot');
 if (last && bots.find(b => b.id === last)) selectBot(last);
+
+// 初始化用户系统（注册 + 迁移本地数据到云端）
+initUser().then(() => { if (cloudEnabled) migrateLocalToCloud(); });
 
 // ═══════════════════════════════════════════
 //  Service Worker Registration

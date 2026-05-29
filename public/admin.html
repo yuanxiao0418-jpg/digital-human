@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数字人伙伴 · 管理后台</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0f;--bg2:#12121a;--bg3:#1a1a26;--bg4:#222233;
+  --text:#e8e8f0;--text2:#9898b0;--text3:#606078;
+  --accent:#7c5cfc;--accent2:#a78bfa;
+  --danger:#f87171;--success:#34d399;
+  --radius:14px;--radius-sm:10px;
+}
+html,body{min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',sans-serif;background:var(--bg);color:var(--text)}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input{font:inherit;border:none;background:none;color:inherit;outline:none}
+
+.container{max-width:1100px;margin:0 auto;padding:20px}
+
+/* Login */
+.login-box{
+  max-width:380px;margin:120px auto;padding:40px;
+  background:var(--bg2);border-radius:20px;border:1px solid rgba(255,255,255,.08);
+  text-align:center;
+}
+.login-box h1{font-size:22px;margin-bottom:8px;
+  background:linear-gradient(135deg,var(--accent),#ec4899);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.login-box p{font-size:13px;color:var(--text3);margin-bottom:24px}
+.login-box input{
+  width:100%;padding:12px 16px;border-radius:var(--radius-sm);
+  background:var(--bg3);border:1px solid rgba(255,255,255,.08);
+  font-size:14px;margin-bottom:16px;text-align:center;
+}
+.login-box input:focus{border-color:var(--accent)}
+.btn{padding:10px 24px;border-radius:var(--radius-sm);font-size:14px;font-weight:600;transition:all .2s}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#9333ea);color:#fff}
+.btn-primary:hover{box-shadow:0 4px 16px rgba(124,92,252,.4)}
+.error-msg{color:var(--danger);font-size:13px;margin-bottom:12px;display:none}
+
+/* Header */
+.header{display:flex;align-items:center;gap:16px;padding:20px 0;border-bottom:1px solid rgba(255,255,255,.06);margin-bottom:24px}
+.header h1{font-size:20px;font-weight:700;flex:1;
+  background:linear-gradient(135deg,var(--accent),#ec4899);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.header .stats{display:flex;gap:20px}
+.stat-item{text-align:center}
+.stat-num{font-size:24px;font-weight:700;color:var(--accent)}
+.stat-label{font-size:11px;color:var(--text3);margin-top:2px}
+.btn-logout{padding:8px 16px;border-radius:var(--radius-sm);font-size:13px;color:var(--text2);background:var(--bg3);transition:all .2s}
+.btn-logout:hover{color:var(--text);background:var(--bg4)}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;margin-bottom:20px;background:var(--bg2);padding:4px;border-radius:var(--radius-sm)}
+.tab{padding:8px 16px;border-radius:8px;font-size:13px;color:var(--text3);transition:all .2s}
+.tab.active{background:var(--accent);color:#fff}
+.tab:hover:not(.active){color:var(--text);background:var(--bg3)}
+
+/* User List */
+.user-list{display:flex;flex-direction:column;gap:8px}
+.user-card{
+  background:var(--bg2);border-radius:var(--radius);padding:16px 20px;
+  border:1px solid rgba(255,255,255,.06);cursor:pointer;transition:all .2s;
+}
+.user-card:hover{border-color:rgba(124,92,252,.3);background:rgba(124,92,252,.05)}
+.user-card-head{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.user-avatar{
+  width:40px;height:40px;border-radius:50%;flex-shrink:0;
+  background:linear-gradient(135deg,var(--accent),#ec4899);
+  display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#fff;
+}
+.user-name{font-size:15px;font-weight:600;flex:1}
+.user-time{font-size:11px;color:var(--text3)}
+.user-meta{display:flex;gap:16px;font-size:12px;color:var(--text3)}
+
+/* Chat View */
+.chat-view{display:none}
+.chat-header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.btn-back{font-size:24px;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--text2);transition:color .2s}
+.btn-back:hover{color:var(--text)}
+.bot-tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:16px}
+.bot-tab{padding:6px 14px;border-radius:16px;font-size:12px;background:var(--bg3);color:var(--text2);transition:all .2s}
+.bot-tab.active{background:var(--accent);color:#fff}
+.bot-tab:hover:not(.active){color:var(--text)}
+
+.chat-messages{display:flex;flex-direction:column;gap:8px;max-height:70vh;overflow-y:auto;padding:16px;background:var(--bg2);border-radius:var(--radius)}
+.chat-messages::-webkit-scrollbar{width:4px}
+.chat-messages::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+
+.msg{max-width:80%;padding:10px 14px;border-radius:16px;font-size:13px;line-height:1.6;word-break:break-word;white-space:pre-wrap}
+.msg.user{align-self:flex-end;background:linear-gradient(135deg,var(--accent),#9333ea);color:#fff;border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--bg3);color:var(--text);border-bottom-left-radius:4px}
+.msg-time{font-size:10px;color:var(--text3);margin-top:4px}
+.msg.user .msg-time{text-align:right;color:rgba(255,255,255,.5)}
+
+.empty{padding:40px;text-align:center;color:var(--text3);font-size:14px}
+
+/* Search */
+.search{margin-bottom:16px}
+.search input{
+  width:100%;padding:10px 16px;border-radius:var(--radius-sm);
+  background:var(--bg3);border:1px solid rgba(255,255,255,.08);font-size:14px;
+}
+.search input:focus{border-color:var(--accent)}
+.search input::placeholder{color:var(--text3)}
+</style>
+</head>
+<body>
+<div id="loginView">
+  <div class="login-box">
+    <h1>🔐 管理后台</h1>
+    <p>数字人伙伴 · 数据管理中心</p>
+    <div class="error-msg" id="loginError">密码错误</div>
+    <input type="password" id="adminKeyInput" placeholder="输入管理员密码" onkeydown="if(event.key==='Enter')doLogin()">
+    <br>
+    <button class="btn btn-primary" onclick="doLogin()">登 录</button>
+  </div>
+</div>
+
+<div id="adminView" style="display:none">
+  <div class="container">
+    <div class="header">
+      <h1>📊 管理后台</h1>
+      <div class="stats" id="globalStats"></div>
+      <button class="btn-logout" onclick="doLogout()">退出</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('users',this)">👥 用户列表</button>
+      <button class="tab" onclick="switchTab('chat',this)">💬 聊天记录</button>
+    </div>
+
+    <div id="usersPanel">
+      <div class="search"><input type="text" placeholder="搜索用户..." id="userSearch" oninput="filterUsers()"></div>
+      <div class="user-list" id="userList"></div>
+    </div>
+
+    <div class="chat-view" id="chatPanel">
+      <div class="chat-header">
+        <button class="btn-back" onclick="closeChatView()">‹</button>
+        <div>
+          <div style="font-size:16px;font-weight:600" id="chatUserName"></div>
+          <div style="font-size:12px;color:var(--text3)" id="chatUserInfo"></div>
+        </div>
+      </div>
+      <div class="bot-tabs" id="botTabs"></div>
+      <div class="chat-messages" id="chatMessages"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+let adminKey = localStorage.getItem('dh_admin_key') || '';
+let allUsers = [];
+let currentChatUser = null;
+
+// ── Login ──
+
+function doLogin() {
+  const key = document.getElementById('adminKeyInput').value.trim();
+  if (!key) return;
+  adminKey = key;
+  verifyAdmin();
+}
+
+function doLogout() {
+  adminKey = '';
+  localStorage.removeItem('dh_admin_key');
+  document.getElementById('loginView').style.display = '';
+  document.getElementById('adminView').style.display = 'none';
+}
+
+async function verifyAdmin() {
+  try {
+    const resp = await fetch(`${API}/api/admin?action=stats`, {
+      headers: { 'X-Admin-Key': adminKey }
+    });
+    if (!resp.ok) {
+      document.getElementById('loginError').style.display = 'block';
+      return;
+    }
+    localStorage.setItem('dh_admin_key', adminKey);
+    document.getElementById('loginError').style.display = 'none';
+    document.getElementById('loginView').style.display = 'none';
+    document.getElementById('adminView').style.display = '';
+    loadDashboard();
+  } catch (err) {
+    document.getElementById('loginError').textContent = '连接失败：' + err.message;
+    document.getElementById('loginError').style.display = 'block';
+  }
+}
+
+// ── Dashboard ──
+
+async function loadDashboard() {
+  try {
+    const [statsResp, usersResp] = await Promise.all([
+      fetch(`${API}/api/admin?action=stats`, { headers: { 'X-Admin-Key': adminKey } }),
+      fetch(`${API}/api/admin?action=users`, { headers: { 'X-Admin-Key': adminKey } })
+    ]);
+
+    const stats = await statsResp.json();
+    const usersData = await usersResp.json();
+
+    document.getElementById('globalStats').innerHTML = `
+      <div class="stat-item"><div class="stat-num">${stats.totalUsers || 0}</div><div class="stat-label">用户总数</div></div>
+      <div class="stat-item"><div class="stat-num">${stats.totalMessages || 0}</div><div class="stat-label">消息总数</div></div>
+    `;
+
+    allUsers = usersData.users || [];
+    renderUserList(allUsers);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function renderUserList(users) {
+  const container = document.getElementById('userList');
+  if (!users.length) {
+    container.innerHTML = '<div class="empty">暂无用户</div>';
+    return;
+  }
+
+  container.innerHTML = users.map(u => `
+    <div class="user-card" onclick="openUserChat('${esc(u.userId)}')">
+      <div class="user-card-head">
+        <div class="user-avatar">${(u.nickname || u.userId || '?')[0].toUpperCase()}</div>
+        <div class="user-name">${esc(u.nickname || u.userId)}</div>
+        <div class="user-time">${u.lastActive ? timeAgo(u.lastActive) : '未知'}</div>
+      </div>
+      <div class="user-meta">
+        <span>🆔 ${esc(u.userId)}</span>
+        <span>🤖 ${(u.botIds || []).length} 个机器人</span>
+        <span>📅 ${u.createdAt ? formatDate(u.createdAt) : '未知'}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function filterUsers() {
+  const q = document.getElementById('userSearch').value.toLowerCase();
+  const filtered = allUsers.filter(u =>
+    !q || (u.userId || '').toLowerCase().includes(q) || (u.nickname || '').toLowerCase().includes(q)
+  );
+  renderUserList(filtered);
+}
+
+// ── Chat View ──
+
+async function openUserChat(userId) {
+  currentChatUser = userId;
+  const user = allUsers.find(u => u.userId === userId);
+  document.getElementById('chatUserName').textContent = user?.nickname || userId;
+  document.getElementById('chatUserInfo').textContent = `ID: ${userId} · 注册: ${user?.createdAt ? formatDate(user.createdAt) : '未知'}`;
+
+  // load summary
+  try {
+    const resp = await fetch(`${API}/api/admin?action=summary&userId=${encodeURIComponent(userId)}`, {
+      headers: { 'X-Admin-Key': adminKey }
+    });
+    const data = await resp.json();
+    const bots = data.bots || [];
+
+    document.getElementById('botTabs').innerHTML = bots.map((b, i) =>
+      `<button class="bot-tab ${i===0?'active':''}" onclick="loadChat('${esc(userId)}','${esc(b.botId)}',this)">${esc(b.botId)} (${b.messageCount})</button>`
+    ).join('');
+
+    if (bots.length > 0) {
+      loadChat(userId, bots[0].botId, document.querySelector('.bot-tab'));
+    } else {
+      document.getElementById('chatMessages').innerHTML = '<div class="empty">该用户暂无聊天记录</div>';
+    }
+
+    document.getElementById('usersPanel').style.display = 'none';
+    document.getElementById('chatPanel').style.display = 'block';
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function loadChat(userId, botId, tabEl) {
+  document.querySelectorAll('.bot-tab').forEach(t => t.classList.remove('active'));
+  if (tabEl) tabEl.classList.add('active');
+
+  try {
+    const resp = await fetch(`${API}/api/admin?action=chat&userId=${encodeURIComponent(userId)}&botId=${encodeURIComponent(botId)}&limit=200`, {
+      headers: { 'X-Admin-Key': adminKey }
+    });
+    const data = await resp.json();
+    const msgs = data.messages || [];
+
+    const container = document.getElementById('chatMessages');
+    if (!msgs.length) {
+      container.innerHTML = '<div class="empty">暂无消息</div>';
+      return;
+    }
+
+    container.innerHTML = msgs.map(m => `
+      <div class="msg ${m.role === 'user' ? 'user' : 'bot'}">
+        ${esc(m.content)}
+        ${m.time ? `<div class="msg-time">${formatTime(m.time)}</div>` : ''}
+      </div>
+    `).join('');
+
+    container.scrollTop = container.scrollHeight;
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function closeChatView() {
+  document.getElementById('usersPanel').style.display = '';
+  document.getElementById('chatPanel').style.display = 'none';
+  currentChatUser = null;
+}
+
+function switchTab(tab, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  if (tab === 'users') {
+    document.getElementById('usersPanel').style.display = '';
+    document.getElementById('chatPanel').style.display = 'none';
+  }
+}
+
+// ── Helpers ──
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function timeAgo(iso) {
+  const diff = Date.now() - new Date(iso).getTime();
+  if (diff < 60000) return '刚刚';
+  if (diff < 3600000) return Math.floor(diff/60000) + '分钟前';
+  if (diff < 86400000) return Math.floor(diff/3600000) + '小时前';
+  return Math.floor(diff/86400000) + '天前';
+}
+
+function formatDate(iso) {
+  try { return new Date(iso).toLocaleDateString('zh-CN'); } catch { return ''; }
+}
+
+function formatTime(iso) {
+  try { return new Date(iso).toLocaleString('zh-CN', { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' }); } catch { return ''; }
+}
+
+// ── Init ──
+
+if (adminKey) verifyAdmin();
+document.getElementById('adminKeyInput').focus();
+</script>
+</body>
+</html>
