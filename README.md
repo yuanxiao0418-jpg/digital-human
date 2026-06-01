@@ -8,7 +8,7 @@ AI 数字人聊天 PWA 应用，基于小米 MiMo 大模型。
 - 💬 **流式对话**：逐字输出，实时体验
 - 👥 **多用户系统**：每个用户独立 ID，聊天记录云端同步
 - 🔐 **管理后台**：`/admin.html` 查看所有用户和聊天记录
-- 📱 **手机适配**：PWA 可安装到桌面，适配手机键盘
+- 📱 **手机适配**：PWA 可安装到桌面，适配手机键盘，安全区域适配
 - 📋 **长按复制**：手机上长按消息可复制
 - 📤 **数据备份**：导出/导入 JSON 格式聊天记录
 - 🌙 **深色主题**：护眼暗色界面
@@ -60,20 +60,27 @@ git push -u origin main
 ```
 digital-human/
 ├── api/
-│   ├── _redis.js       # Redis 客户端
-│   ├── chat.js         # MiMo API 代理（流式对话）
+│   ├── _redis.js       # Redis 客户端（Upstash REST）
+│   ├── chat.js         # MiMo API 代理（流式对话 + 超时保护）
 │   ├── user.js         # 用户注册/查询
-│   ├── messages.js     # 聊天消息存储/读取
-│   └── admin.js        # 管理后台 API
+│   ├── messages.js     # 聊天消息存储/读取（Pipeline 批量写入）
+│   └── admin.js        # 管理后台 API（SCAN 替代 KEYS）
 ├── public/
-│   ├── index.html      # 前端主页面
-│   ├── admin.html      # 管理后台页面
-│   ├── sw.js           # Service Worker（PWA 离线）
-│   └── manifest.json   # PWA 配置
+│   ├── index.html      # 前端主页面（移动端优化）
+│   ├── admin.html      # 管理后台页面（XSS 安全修复）
+│   ├── sw.js           # Service Worker（PWA 离线 + 缓存管理）
+│   └── manifest.json   # PWA 配置（含 maskable icon）
 ├── vercel.json         # Vercel 部署配置
 ├── package.json
 └── MEMORY.md           # 项目记忆文件
 ```
+
+## 📱 手机端使用
+
+1. 用手机浏览器打开应用地址
+2. **iOS Safari**：点分享按钮 → "添加到主屏幕"
+3. **Android Chrome**：点菜单 → "添加到主屏幕"
+4. 安装后可像原生 App 一样使用
 
 ## 💾 数据存储
 

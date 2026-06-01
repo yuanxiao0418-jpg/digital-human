@@ -1,6 +1,18 @@
 // 管理后台 API — 查看所有用户和聊天记录
 import { redis } from './_redis.js';
 
+// 使用 SCAN 替代 KEYS（避免大数据量阻塞 Redis）
+async function scanKeys(pattern) {
+  const keys = [];
+  let cursor = 0;
+  do {
+    const result = await redis('scan', cursor, 'match', pattern, 'count', 100);
+    cursor = result[0];
+    keys.push(...(result[1] || []));
+  } while (cursor !== 0);
+  return keys;
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -21,11 +33,11 @@ export default async function handler(req, res) {
       const userIds = await redis('smembers', 'users') || [];
       const users = [];
 
+      // 批量获取用户信息和 bot 列表
       for (const uid of userIds) {
         const data = await redis('hgetall', `user:${uid}`);
         if (data) {
-          // 获取该用户的聊天 bot 列表
-          const keys = await redis('keys', `msg:${uid}:*`) || [];
+          const keys = await scanKeys(`msg:${uid}:*`);
           const botIds = keys.map(k => k.split(':').pop());
           data.botCount = botIds.length;
           data.botIds = botIds;
@@ -57,7 +69,7 @@ export default async function handler(req, res) {
     if (action === 'summary') {
       if (!userId) return res.status(400).json({ error: 'userId required' });
 
-      const keys = await redis('keys', `msg:${userId}:*`) || [];
+      const keys = await scanKeys(`msg:${userId}:*`);
       const summary = [];
 
       for (const key of keys) {
@@ -84,7 +96,7 @@ export default async function handler(req, res) {
       let totalMessages = 0;
 
       for (const uid of userIds) {
-        const keys = await redis('keys', `msg:${uid}:*`) || [];
+        const keys = await scanKeys(`msg:${uid}:*`);
         for (const key of keys) {
           const count = await redis('zcard', key);
           totalMessages += count;

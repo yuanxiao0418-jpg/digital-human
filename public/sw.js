@@ -1,7 +1,8 @@
-const CACHE_NAME = 'digital-human-v2';
+const CACHE_NAME = 'digital-human-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
+  '/admin.html',
   '/manifest.json'
 ];
 
@@ -30,10 +31,13 @@ self.addEventListener('fetch', event => {
   // Never cache API requests
   if (url.pathname.startsWith('/api/')) return;
 
+  // Skip non-GET requests
+  if (event.request.method !== 'GET') return;
+
   event.respondWith(
     caches.match(event.request).then(cached => {
       const fetched = fetch(event.request).then(response => {
-        if (response && response.status === 200) {
+        if (response && response.status === 200 && response.type === 'basic') {
           const clone = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
         }

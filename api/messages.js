@@ -21,21 +21,21 @@ export default async function handler(req, res) {
     const timestamp = Date.now();
 
     // 每条消息带时间戳存入 sorted set
-    const pipeline = [];
+    const pipelineCmds = [];
     for (let i = 0; i < messages.length; i++) {
       const m = messages[i];
       const score = timestamp + i;
       const value = JSON.stringify({ role: m.role, content: m.content, time: new Date().toISOString() });
-      pipeline.push(['zadd', key, score, value]);
+      pipelineCmds.push(['zadd', key, score, value]);
     }
 
     // 保留最近 200 条
-    pipeline.push(['zremrangebyrank', key, 0, -201]);
+    pipelineCmds.push(['zremrangebyrank', key, 0, -201]);
 
     // 更新用户最后活跃时间
-    pipeline.push(['hset', `user:${userId}`, 'lastActive', new Date().toISOString()]);
+    pipelineCmds.push(['hset', `user:${userId}`, 'lastActive', new Date().toISOString()]);
 
-    await redis(...pipeline);
+    await redis(pipelineCmds);
 
     return res.json({ ok: true, saved: messages.length });
   }

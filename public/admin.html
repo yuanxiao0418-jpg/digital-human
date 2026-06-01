@@ -226,20 +226,23 @@ function renderUserList(users) {
     return;
   }
 
-  container.innerHTML = users.map(u => `
-    <div class="user-card" onclick="openUserChat('${esc(u.userId)}')">
+  container.innerHTML = users.map(u => {
+    const uid = esc(u.userId || '');
+    const nick = esc(u.nickname || u.userId || '?');
+    return `
+    <div class="user-card" data-uid="${uid}" onclick="openUserChat(this.dataset.uid)">
       <div class="user-card-head">
-        <div class="user-avatar">${(u.nickname || u.userId || '?')[0].toUpperCase()}</div>
-        <div class="user-name">${esc(u.nickname || u.userId)}</div>
+        <div class="user-avatar">${nick[0].toUpperCase()}</div>
+        <div class="user-name">${nick}</div>
         <div class="user-time">${u.lastActive ? timeAgo(u.lastActive) : '未知'}</div>
       </div>
       <div class="user-meta">
-        <span>🆔 ${esc(u.userId)}</span>
+        <span>🆔 ${uid}</span>
         <span>🤖 ${(u.botIds || []).length} 个机器人</span>
         <span>📅 ${u.createdAt ? formatDate(u.createdAt) : '未知'}</span>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
 
 function filterUsers() {
@@ -266,12 +269,14 @@ async function openUserChat(userId) {
     const data = await resp.json();
     const bots = data.bots || [];
 
-    document.getElementById('botTabs').innerHTML = bots.map((b, i) =>
-      `<button class="bot-tab ${i===0?'active':''}" onclick="loadChat('${esc(userId)}','${esc(b.botId)}',this)">${esc(b.botId)} (${b.messageCount})</button>`
-    ).join('');
+    document.getElementById('botTabs').innerHTML = bots.map((b, i) => {
+      const safeBotId = esc(b.botId);
+      const safeUserId = esc(userId);
+      return `<button class="bot-tab ${i===0?'active':''}" data-botid="${safeBotId}" onclick="loadChat(this,'${safeBotId}')">${safeBotId} (${b.messageCount})</button>`;
+    }).join('');
 
     if (bots.length > 0) {
-      loadChat(userId, bots[0].botId, document.querySelector('.bot-tab'));
+      loadChat(document.querySelector('.bot-tab'), bots[0].botId);
     } else {
       document.getElementById('chatMessages').innerHTML = '<div class="empty">该用户暂无聊天记录</div>';
     }
@@ -283,7 +288,9 @@ async function openUserChat(userId) {
   }
 }
 
-async function loadChat(userId, botId, tabEl) {
+async function loadChat(tabEl, botId) {
+  const userId = currentChatUser;
+  if (!userId) return;
   document.querySelectorAll('.bot-tab').forEach(t => t.classList.remove('active'));
   if (tabEl) tabEl.classList.add('active');
 

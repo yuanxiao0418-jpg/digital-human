@@ -13,9 +13,12 @@ export default async function handler(req, res) {
   }
 
   const { messages } = req.body;
-  if (!messages || !Array.isArray(messages)) {
+  if (!messages || !Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: 'messages array required' });
   }
+
+  // 限制消息数量，防止 token 超限
+  const trimmedMessages = messages.slice(-50);
 
   const apiKey = process.env.MIMO_API_KEY;
   if (!apiKey) {
@@ -26,6 +29,16 @@ export default async function handler(req, res) {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+
+  // 超时保护：60 秒后强制结束
+  const timeout = setTimeout(() => {
+    try {
+      res.write(`data: ${JSON.stringify({ text: '\n\n[回答超时，请重试]' })}\n\n`);
+      res.write('data: [DONE]\n\n');
+      res.end();
+    } catch {}
+  }, 60000);
 
   try {
     const resp = await fetch('https://api.xiaomimimo.com/v1/chat/completions', {
@@ -36,7 +49,7 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         model: 'mimo-v2-flash',
-        messages,
+        messages: trimmedMessages,
         stream: true,
         max_tokens: 1024
       })
@@ -44,7 +57,8 @@ export default async function handler(req, res) {
 
     if (!resp.ok) {
       const errText = await resp.text();
-      res.write(`data: ${JSON.stringify({ error: errText })}\n\n`);
+      clearTimeout(timeout);
+      res.write(`data: ${JSON.stringify({ error: `API 错误 (${resp.status}): ${errText.slice(0, 200)}` })}\n\n`);
       res.write('data: [DONE]\n\n');
       return res.end();
     }
@@ -65,8 +79,10 @@ export default async function handler(req, res) {
         if (!trimmed || !trimmed.startsWith('data: ')) continue;
         const data = trimmed.slice(6);
         if (data === '[DONE]') {
+          clearTimeout(timeout);
           res.write('data: [DONE]\n\n');
-          break;
+          res.end();
+          return;
         }
         try {
           const parsed = JSON.parse(data);
@@ -78,10 +94,12 @@ export default async function handler(req, res) {
       }
     }
 
+    clearTimeout(timeout);
     res.write('data: [DONE]\n\n');
     res.end();
   } catch (err) {
-    res.write(`data: ${JSON.stringify({ error: err.message })}\n\n`);
+    clearTimeout(timeout);
+    res.write(`data: ${JSON.stringify({ error: '网络错误: ' + err.message })}\n\n`);
     res.write('data: [DONE]\n\n');
     res.end();
   }

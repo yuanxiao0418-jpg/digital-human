@@ -3,15 +3,32 @@
   "short_name": "数字人",
   "description": "你的AI数字人伙伴，多种性格任你选",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0a0a0f",
   "theme_color": "#7c5cfc",
   "orientation": "portrait-primary",
+  "categories": ["social", "entertainment"],
   "icons": [
     {
       "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'><stop offset='0%25' stop-color='%237c5cfc'/><stop offset='100%25' stop-color='%23ec4899'/></linearGradient></defs><circle cx='50' cy='50' r='50' fill='url(%23g)'/><circle cx='36' cy='38' r='6' fill='white' opacity='.9'/><circle cx='64' cy='38' r='6' fill='white' opacity='.9'/><path d='M35 58 Q50 72 65 58' stroke='white' stroke-width='4' fill='none' stroke-linecap='round' opacity='.8'/></svg>",
       "sizes": "any",
-      "type": "image/svg+xml"
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'><stop offset='0%25' stop-color='%237c5cfc'/><stop offset='100%25' stop-color='%23ec4899'/></linearGradient></defs><rect width='100' height='100' rx='20' fill='url(%23g)'/><circle cx='36' cy='38' r='6' fill='white' opacity='.9'/><circle cx='64' cy='38' r='6' fill='white' opacity='.9'/><path d='M35 58 Q50 72 65 58' stroke='white' stroke-width='4' fill='none' stroke-linecap='round' opacity='.8'/></svg>",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 640'><rect width='360' height='640' fill='%230a0a0f'/><text x='180' y='300' text-anchor='middle' fill='%237c5cfc' font-size='32' font-family='sans-serif'>✨ 数字人伙伴</text><text x='180' y='350' text-anchor='middle' fill='%239898b0' font-size='16' font-family='sans-serif'>多种性格 AI 伙伴</text></svg>",
+      "sizes": "360x640",
+      "type": "image/svg+xml",
+      "form_factor": "narrow"
     }
   ]
 }
